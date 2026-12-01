@@ -1,67 +1,18 @@
-
-'use client';
-
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { deleteMeeting } from '@/lib/actions';
 
 interface DeleteMeetingButtonProps {
   meetingId: number;
 }
 
-export default function DeleteMeetingButton({
-  meetingId,
-}: DeleteMeetingButtonProps) {
-  const router = useRouter();
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState('');
-
-  async function handleDelete() {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this meeting program?'
-    );
-
-    if (!confirmed) return;
-
-    setDeleting(true);
-    setError('');
-
-    try {
-      const response = await fetch(`/api/meetings/${meetingId}`, {
-        method: 'DELETE',
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || 'Unable to delete meeting.');
-      }
-
-      router.push('/meetings');
-      router.refresh();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to delete meeting.'
-      );
-      setDeleting(false);
-    }
-  }
-
+export default function DeleteMeetingButton({ meetingId }: DeleteMeetingButtonProps) {
   return (
-    <div className="text-center">
+    <form action={deleteMeeting.bind(null, meetingId)}>
       <button
-        type="button"
-        onClick={handleDelete}
-        disabled={deleting}
-        className="rounded-lg bg-red-700 px-5 py-3 font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+        type="submit"
+        className="rounded-lg border border-red-700 px-5 py-3 font-semibold text-red-800 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
       >
-        {deleting ? 'Deleting...' : 'Delete Meeting'}
+        Delete Meeting
       </button>
-
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-    </div>
+    </form>
   );
 }

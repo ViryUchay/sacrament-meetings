@@ -8,10 +8,10 @@ import DeleteMeetingButton from '@/components/DeleteMeetingButton';
 import { getMeetingById } from '@/lib/meetings-db';
 
 interface MeetingPageProps {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string }>; 
 }
 
-function MeetingLoading() {
+ function MeetingLoading() {
   return <p className="p-6 text-slate-600">Loading meeting program...</p>;
 }
 

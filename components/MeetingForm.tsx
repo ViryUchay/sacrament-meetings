@@ -1,215 +1,197 @@
-
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useActionState } from 'react';
+import Link from 'next/link';
+import { createMeeting, updateMeeting, type State } from '@/lib/actions';
 import type { SacramentMeeting } from '@/lib/types';
 
 interface MeetingFormProps {
   meeting?: SacramentMeeting;
 }
 
+const inputClass =
+  'w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-600 aria-[invalid=true]:border-red-600';
+const labelClass = 'text-sm font-semibold text-slate-700';
+
+// Always rendered, even when empty, so screen readers announce changes inside it.
+function FieldErrors({ id, errors }: { id: string; errors?: string[] }) {
+  return (
+    <div id={id} aria-live="polite" className="text-sm text-red-700">
+      {errors?.map((message) => <p key={message}>{message}</p>)}
+    </div>
+  );
+}
+
+interface FieldProps {
+  label: string;
+  name: string;
+  defaultValue: string;
+  errors?: string[];
+  type?: string;
+}
+
+function Field({ label, name, defaultValue, errors, type = 'text' }: FieldProps) {
+  const errorId = `${name}-error`;
+  return (
+    <div className="space-y-1">
+      <label htmlFor={name} className={`block ${labelClass}`}>{label}</label>
+      <input
+        id={name}
+        name={name}
+        type={type}
+        defaultValue={defaultValue}
+        className={inputClass}
+        aria-describedby={errorId}
+        aria-invalid={errors?.length ? true : undefined}
+      />
+      <FieldErrors id={errorId} errors={errors} />
+    </div>
+  );
+}
+
+interface TextAreaFieldProps {
+  label: string;
+  name: string;
+  rows: number;
+  defaultValue: string;
+  errors?: string[];
+  placeholder?: string;
+}
+
+function TextAreaField({ label, name, rows, defaultValue, errors, placeholder }: TextAreaFieldProps) {
+  const errorId = `${name}-error`;
+  return (
+    <div className="space-y-1">
+      <label htmlFor={name} className={`block ${labelClass}`}>{label}</label>
+      <textarea
+        id={name}
+        name={name}
+        rows={rows}
+        placeholder={placeholder}
+        defaultValue={defaultValue}
+        className={inputClass}
+        aria-describedby={errorId}
+        aria-invalid={errors?.length ? true : undefined}
+      />
+      <FieldErrors id={errorId} errors={errors} />
+    </div>
+  );
+}
+
 export default function MeetingForm({ meeting }: MeetingFormProps) {
-  const router = useRouter();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const initialState: State = { message: null, errors: {} };
+  const action = meeting ? updateMeeting.bind(null, meeting.id) : createMeeting;
+  const [state, formAction, isPending] = useActionState(action, initialState);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
-    setError('');
-
-    const formData = new FormData(event.currentTarget);
-
-    const speakers = String(formData.get('speakers') || '')
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => {
-        const [name, topic, type] = line.split('|').map((item) => item.trim());
-
-        return {
-          name,
-          topic,
-          type: type === 'musical-number' ? 'musical-number' as const : 'speaker' as const,
-        };
-      });
-
-    const wardBusiness = String(formData.get('wardBusiness') || '')
-      .split('\n')
-      .map((description) => description.trim())
-      .filter(Boolean)
-      .map((description) => ({ description }));
-
-    const announcements = String(formData.get('announcements') || '')
-      .split('\n')
-      .map((item) => item.trim())
-      .filter(Boolean);
-
-    const data = {
-      date: String(formData.get('date')),
-      meetingType: String(formData.get('meetingType')) as SacramentMeeting['meetingType'],
-      presiding: String(formData.get('presiding')).trim(),
-      conducting: String(formData.get('conducting')).trim(),
-      announcements,
-      openingHymn: {
-        number: Number(formData.get('openingHymnNumber')),
-        title: String(formData.get('openingHymnTitle')).trim(),
-      },
-      openingPrayer: String(formData.get('openingPrayer')).trim(),
-      wardBusiness,
-      stakeBusiness: formData.get('stakeBusiness') === 'on',
-      sacramentHymn: {
-        number: Number(formData.get('sacramentHymnNumber')),
-        title: String(formData.get('sacramentHymnTitle')).trim(),
-      },
-      speakers,
-      closingHymn: {
-        number: Number(formData.get('closingHymnNumber')),
-        title: String(formData.get('closingHymnTitle')).trim(),
-      },
-      closingPrayer: String(formData.get('closingPrayer')).trim(),
-    };
-
-    if (speakers.some((speaker) => !speaker.name || !speaker.topic)) {
-      setError('Enter each speaker as Name | Topic | speaker, or Name | Topic | musical-number.');
-      setSaving(false);
-      return;
-    }
-
-    try {
-      const response = await fetch(
-        meeting ? `/api/meetings/${meeting.id}` : '/api/meetings',
-        {
-          method: meeting ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || 'Unable to save meeting.');
-      }
-
-      const savedMeeting = result.meeting as SacramentMeeting;
-
-      if (!savedMeeting?.id) {
-        throw new Error('The server did not return the saved meeting ID.');
-      }
-
-      router.push(`/meetings/${savedMeeting.id}`);
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
-      setSaving(false);
-    }
-  }
-
-  const inputClass =
-    'w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-600';
-
-  function field(label: string, name: string, defaultValue = '', type = 'text') {
-    return (
-      <label className="block space-y-1">
-        <span className="text-sm font-semibold text-slate-700">{label}</span>
-        <input
-          className={inputClass}
-          type={type}
-          name={name}
-          defaultValue={defaultValue}
-          required
-        />
-      </label>
-    );
-  }
+  // After a failed submit, show what the user typed; otherwise use saved/default values.
+  const value = (name: string, fallback: string) => state.values?.[name] ?? fallback;
+  const errors = state.errors ?? {};
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 rounded-xl border border-amber-200 bg-white p-6 shadow-sm">
+    <form
+      action={formAction}
+      noValidate
+      className="space-y-6 rounded-xl border border-amber-200 bg-white p-6 shadow-sm"
+    >
       <div className="grid gap-5 md:grid-cols-2">
-        {field('Meeting date', 'date', meeting?.date || '2026-11-15', 'date')}
+        <Field label="Meeting date" name="date" type="date"
+          defaultValue={value('date', meeting?.date || '2026-11-15')} errors={errors.date} />
 
-        <label className="block space-y-1">
-          <span className="text-sm font-semibold text-slate-700">Meeting type</span>
+        <div className="space-y-1">
+          <label htmlFor="meetingType" className={`block ${labelClass}`}>Meeting type</label>
           <select
+            id="meetingType"
             name="meetingType"
-            defaultValue={meeting?.meetingType || 'regular'}
+            defaultValue={value('meetingType', meeting?.meetingType || 'regular')}
             className={inputClass}
+            aria-describedby="meetingType-error"
+            aria-invalid={errors.meetingType?.length ? true : undefined}
           >
             <option value="regular">Regular</option>
             <option value="testimony">Testimony</option>
             <option value="stake">Stake</option>
             <option value="general">General</option>
           </select>
-        </label>
+          <FieldErrors id="meetingType-error" errors={errors.meetingType} />
+        </div>
 
-        {field('Presiding', 'presiding', meeting?.presiding || '')}
-        {field('Conducting', 'conducting', meeting?.conducting || '')}
-        {field('Opening hymn number', 'openingHymnNumber', String(meeting?.openingHymn.number ?? 2), 'number')}
-        {field('Opening hymn title', 'openingHymnTitle', meeting?.openingHymn.title || '')}
-        {field('Opening prayer', 'openingPrayer', meeting?.openingPrayer || '')}
-        {field('Sacrament hymn number', 'sacramentHymnNumber', String(meeting?.sacramentHymn.number ?? 169), 'number')}
-        {field('Sacrament hymn title', 'sacramentHymnTitle', meeting?.sacramentHymn.title || '')}
-        {field('Closing hymn number', 'closingHymnNumber', String(meeting?.closingHymn.number ?? 30), 'number')}
-        {field('Closing hymn title', 'closingHymnTitle', meeting?.closingHymn.title || '')}
-        {field('Closing prayer', 'closingPrayer', meeting?.closingPrayer || '')}
+        <Field label="Presiding" name="presiding"
+          defaultValue={value('presiding', meeting?.presiding || '')} errors={errors.presiding} />
+        <Field label="Conducting" name="conducting"
+          defaultValue={value('conducting', meeting?.conducting || '')} errors={errors.conducting} />
+
+        <Field label="Opening hymn number" name="openingHymnNumber" type="number"
+          defaultValue={value('openingHymnNumber', String(meeting?.openingHymn.number ?? 2))}
+          errors={errors.openingHymnNumber} />
+        <Field label="Opening hymn title" name="openingHymnTitle"
+          defaultValue={value('openingHymnTitle', meeting?.openingHymn.title || '')}
+          errors={errors.openingHymnTitle} />
+        <Field label="Opening prayer" name="openingPrayer"
+          defaultValue={value('openingPrayer', meeting?.openingPrayer || '')}
+          errors={errors.openingPrayer} />
+
+        <Field label="Sacrament hymn number" name="sacramentHymnNumber" type="number"
+          defaultValue={value('sacramentHymnNumber', String(meeting?.sacramentHymn.number ?? 169))}
+          errors={errors.sacramentHymnNumber} />
+        <Field label="Sacrament hymn title" name="sacramentHymnTitle"
+          defaultValue={value('sacramentHymnTitle', meeting?.sacramentHymn.title || '')}
+          errors={errors.sacramentHymnTitle} />
+
+        <Field label="Closing hymn number" name="closingHymnNumber" type="number"
+          defaultValue={value('closingHymnNumber', String(meeting?.closingHymn.number ?? 30))}
+          errors={errors.closingHymnNumber} />
+        <Field label="Closing hymn title" name="closingHymnTitle"
+          defaultValue={value('closingHymnTitle', meeting?.closingHymn.title || '')}
+          errors={errors.closingHymnTitle} />
+        <Field label="Closing prayer" name="closingPrayer"
+          defaultValue={value('closingPrayer', meeting?.closingPrayer || '')}
+          errors={errors.closingPrayer} />
       </div>
 
-      <label className="block space-y-1">
-        <span className="text-sm font-semibold text-slate-700">Announcements (one per line)</span>
-        <textarea
-          name="announcements"
-          rows={3}
-          defaultValue={meeting?.announcements?.join('\n') || ''}
-          className={inputClass}
-        />
-      </label>
+      <TextAreaField label="Announcements (one per line)" name="announcements" rows={3}
+        defaultValue={value('announcements', meeting?.announcements?.join('\n') || '')}
+        errors={errors.announcements} />
 
-      <label className="block space-y-1">
-        <span className="text-sm font-semibold text-slate-700">Ward business (one item per line)</span>
-        <textarea
-          name="wardBusiness"
-          rows={3}
-          defaultValue={meeting?.wardBusiness.map((item) => item.description).join('\n') || ''}
-          className={inputClass}
-        />
-      </label>
+      <TextAreaField label="Ward business (one item per line)" name="wardBusiness" rows={3}
+        defaultValue={value('wardBusiness', meeting?.wardBusiness.map((i) => i.description).join('\n') || '')}
+        errors={errors.wardBusiness} />
 
-      <label className="flex items-center gap-3 text-sm font-semibold text-slate-700">
+      <div className="flex items-center gap-3">
         <input
+          id="stakeBusiness"
           type="checkbox"
           name="stakeBusiness"
-          defaultChecked={meeting?.stakeBusiness || false}
+          defaultChecked={state.values ? state.values.stakeBusiness === 'on' : meeting?.stakeBusiness || false}
           className="h-4 w-4"
         />
-        Include stake business
-      </label>
+        <label htmlFor="stakeBusiness" className={labelClass}>Include stake business</label>
+      </div>
 
-      <label className="block space-y-1">
-        <span className="text-sm font-semibold text-slate-700">Speakers and musical numbers</span>
-        <textarea
-          name="speakers"
-          rows={5}
-          placeholder={'Brother John | Faith in Jesus Christ | speaker\nWard Choir | Musical Selection | musical-number'}
-          defaultValue={meeting?.speakers.map((speaker) => `${speaker.name} | ${speaker.topic} | ${speaker.type}`).join('\n') || ''}
-          className={inputClass}
-        />
-      </label>
+      <TextAreaField
+        label="Speakers and musical numbers (Name | Topic | speaker or musical-number, one per line)"
+        name="speakers"
+        rows={5}
+        placeholder={'Brother John | Faith in Jesus Christ | speaker\nWard Choir | Musical Selection | musical-number'}
+        defaultValue={value('speakers', meeting?.speakers.map((s) => `${s.name} | ${s.topic} | ${s.type}`).join('\n') || '')}
+        errors={errors.speakers}
+      />
 
-      {error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <div aria-live="polite">
+        {state.message && (
+          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{state.message}</p>
+        )}
+      </div>
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded-lg bg-amber-800 px-6 py-3 font-semibold text-white hover:bg-amber-900 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {saving ? 'Saving...' : meeting ? 'Update Meeting' : 'Save Meeting'}
-      </button>
+      <div className="flex items-center gap-4">
+        <button
+          type="submit"
+          disabled={isPending}
+          className="rounded-lg bg-amber-800 px-6 py-3 font-semibold text-white hover:bg-amber-900 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isPending ? 'Saving...' : meeting ? 'Update Meeting' : 'Save Meeting'}
+        </button>
+        <Link href="/meetings" className="text-amber-900 underline">Cancel</Link>
+      </div>
     </form>
   );
 }

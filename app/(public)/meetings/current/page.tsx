@@ -1,8 +1,13 @@
+import { Suspense } from 'react';
 import { connection } from 'next/server';
 import { redirect } from 'next/navigation';
 import { getMeetings } from '@/lib/meetings-db';
 
-export default async function CurrentMeetingPage() {
+function CurrentMeetingLoading() {
+  return <p className="p-6 text-slate-600">Loading current meeting...</p>;
+}
+
+async function CurrentMeetingContent() {
   await connection();
 
   const meetings = await getMeetings();
@@ -10,9 +15,7 @@ export default async function CurrentMeetingPage() {
   const today = new Date();
   const currentSunday = new Date(today);
 
-  currentSunday.setDate(
-    today.getDate() - today.getDay()
-  );
+  currentSunday.setDate(today.getDate() - today.getDay());
 
   const sundayDate = [
     currentSunday.getFullYear(),
@@ -33,4 +36,12 @@ export default async function CurrentMeetingPage() {
   }
 
   return <p>No meeting programs are available.</p>;
+}
+
+export default function CurrentMeetingPage() {
+  return (
+    <Suspense fallback={<CurrentMeetingLoading />}>
+      <CurrentMeetingContent />
+    </Suspense>
+  );
 }

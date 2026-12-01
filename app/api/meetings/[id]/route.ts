@@ -56,7 +56,7 @@ export async function PUT(
     if (
       !data.date ||
       !/^\d{4}-\d{2}-\d{2}$/.test(data.date) ||
-      !['testimony', 'regular', 'stake', 'general'].includes(data.meetingType) ||
+      !['testimony', 'regular', 'stake', 'general', 'special'].includes(data.meetingType) ||
       !data.presiding?.trim() ||
       !data.conducting?.trim() ||
       !data.openingHymn?.title?.trim() ||

@@ -57,3 +57,35 @@ body {
     color: black !important;
   }
 }
+form[novalidate] { display: grid; gap: 1rem; max-width: 40rem; }
+form[novalidate] label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+form[novalidate] input:not([type='checkbox']),
+form[novalidate] select {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid #6b7280;
+  border-radius: 0.375rem;
+  font: inherit;
+}
+form[novalidate] input[aria-invalid='true'],
+form[novalidate] select[aria-invalid='true'] { border-color: #b91c1c; }
+form[novalidate] fieldset {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+}
+form[novalidate] legend { font-weight: 700; padding: 0 0.25rem; }
+form[novalidate] button {
+  padding: 0.5rem 0.875rem;
+  border: 1px solid #374151;
+  border-radius: 0.375rem;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+form[novalidate] button[type='submit'] { background: #b45309; border-color: #b45309; color: #fff; }
+form[novalidate] button:disabled { opacity: 0.6; cursor: not-allowed; }
+form[novalidate] :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }

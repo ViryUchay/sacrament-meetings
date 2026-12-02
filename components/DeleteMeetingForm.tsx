@@ -1,3 +1,5 @@
+'use client';
+
 import { deleteMeeting } from '@/lib/actions';
 
 export default function DeleteMeetingForm({
@@ -8,7 +10,17 @@ export default function DeleteMeetingForm({
   date: string;
 }) {
   return (
-    <form action={deleteMeeting.bind(null, id)}>
+    <form
+      action={deleteMeeting.bind(null, id)}
+      onSubmit={(event) => {
+        const confirmed = window.confirm(
+          `Delete the meeting on ${date}? This cannot be undone.`
+        );
+        if (!confirmed) {
+          event.preventDefault();
+        }
+      }}
+    >
       <button
         type="submit"
         aria-label={`Delete meeting on ${date}`}

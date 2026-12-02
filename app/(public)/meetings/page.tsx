@@ -132,7 +132,7 @@ export default async function MeetingsPage({
               Previous
             </Link>
           ) : (
-            <span className="rounded-lg border border-slate-200 px-4 py-2 text-slate-400">
+            <span className="rounded-lg border border-slate-200 px-4 py-2 text-slate-600">
               Previous
             </span>
           )}
@@ -149,7 +149,7 @@ export default async function MeetingsPage({
               Next
             </Link>
           ) : (
-            <span className="rounded-lg border border-slate-200 px-4 py-2 text-slate-400">
+            <span className="rounded-lg border border-slate-200 px-4 py-2 text-slate-600">
               Next
             </span>
           )}

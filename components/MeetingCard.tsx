@@ -1,6 +1,6 @@
-
 import Link from 'next/link';
 import type { SacramentMeeting } from '@/lib/types';
+import DeleteMeetingForm from '@/components/DeleteMeetingForm';
 
 interface MeetingCardProps {
   meeting: SacramentMeeting;
@@ -47,13 +47,27 @@ export default function MeetingCard({ meeting }: MeetingCardProps) {
         </p>
       </div>
 
-      <Link
-       prefetch={false}
-  href={`/meetings/${meeting.id}`}
-        className="mt-5 inline-flex rounded-md bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
-      >
-        View Meeting Program
-      </Link>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Link
+          prefetch={false}
+          href={`/meetings/${meeting.id}`}
+          aria-label={`View Meeting Program for ${formattedDate}`}
+          className="inline-flex rounded-md bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
+        >
+          View Meeting Program
+        </Link>
+
+        <Link
+          prefetch={false}
+          href={`/meetings/${meeting.id}/edit`}
+          aria-label={`Edit meeting for ${formattedDate}`}
+          className="inline-flex rounded-md border border-amber-700 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
+        >
+          Edit
+        </Link>
+
+        <DeleteMeetingForm id={meeting.id} date={formattedDate} />
+      </div>
     </article>
   );
 }

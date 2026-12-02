@@ -2,153 +2,110 @@
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { notFound, redirect } from 'next/navigation';
+import { redirect, notFound } from 'next/navigation';
 import {
-  createMeeting as createMeetingDb,
-  updateMeeting as updateMeetingDb,
-  deleteMeeting as deleteMeetingDb,
+  createMeeting as dbCreateMeeting,
+  updateMeeting as dbUpdateMeeting,
+  deleteMeeting as dbDeleteMeeting,
 } from './meetings-db';
-import type { SacramentMeeting, SpeakerItem, WardBusinessItem } from './types';
+import { MeetingFormSchema, type State } from './schemas';
 
-const SPEAKER_FORMAT_MESSAGE =
-  'Enter each speaker as Name | Topic | speaker, or Name | Topic | musical-number.';
+function parseJson(value: FormDataEntryValue | null): unknown {
+  try {
+    return JSON.parse(String(value ?? '[]'));
+  } catch {
+    return [];
+  }
+}
 
-const lines = (value: string) =>
-  value.split('\n').map((line) => line.trim()).filter(Boolean);
-
-const speakersField = z
-  .string()
-  .default('')
-  .transform((value, ctx): SpeakerItem[] => {
-    const items: SpeakerItem[] = [];
-    for (const line of lines(value)) {
-      const [name = '', topic = '', type = 'speaker'] = line.split('|').map((p) => p.trim());
-      if (!name || !topic) {
-        ctx.addIssue({ code: 'custom', message: SPEAKER_FORMAT_MESSAGE });
-        return z.NEVER;
-      }
-      items.push({ name, topic, type: type === 'musical-number' ? 'musical-number' : 'speaker' });
-    }
-    return items;
+// Turn raw FormData into the plain object that MeetingFormSchema validates.
+function readForm(formData: FormData) {
+  const text = (key: string) => String(formData.get(key) ?? '');
+  const hymn = (prefix: string) => ({
+    number: text(`${prefix}Number`),
+    title: text(`${prefix}Title`),
   });
 
-const wardBusinessField = z
-  .string()
-  .default('')
-  .transform((value): WardBusinessItem[] =>
-    lines(value).map((description) => ({ description }))
-  );
-
-const hymnNumber = (label: string) =>
-  z.coerce
-    .number({ message: `${label} number must be a number.` })
-    .int(`${label} number must be a whole number.`)
-    .min(1, `${label} number must be at least 1.`);
-
-// Not exported: a 'use server' file may only export async functions.
-const MeetingFormSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Please choose a valid date.'),
-  meetingType: z.enum(['testimony', 'regular', 'stake', 'general', 'special'], {
-    message: 'Please choose a meeting type.',
-  }),
-  presiding: z.string().trim().min(1, 'Presiding is required.'),
-  conducting: z.string().trim().min(1, 'Conducting is required.'),
-  announcements: z.string().default('').transform(lines),
-
-  openingHymnNumber: hymnNumber('Opening hymn'),
-  openingHymnTitle: z.string().trim().min(1, 'Opening hymn title is required.'),
-  openingPrayer: z.string().trim().min(1, 'Opening prayer is required.'),
-
-  sacramentHymnNumber: hymnNumber('Sacrament hymn'),
-  sacramentHymnTitle: z.string().trim().min(1, 'Sacrament hymn title is required.'),
-
-  closingHymnNumber: hymnNumber('Closing hymn'),
-  closingHymnTitle: z.string().trim().min(1, 'Closing hymn title is required.'),
-  closingPrayer: z.string().trim().min(1, 'Closing prayer is required.'),
-
-  // An unchecked checkbox is absent from FormData.
-  stakeBusiness: z
-    .string()
-    .optional()
-    .transform((v) => v === 'on' || v === 'true'),
-
-  speakers: speakersField,
-  wardBusiness: wardBusinessField,
-});
-
-export type State = {
-  message?: string | null;
-  errors?: Record<string, string[] | undefined>;
-  values?: Record<string, string>; // submitted values, so the form keeps user input
-};
-
-type ParsedForm = z.infer<typeof MeetingFormSchema>;
-
-function toMeeting(d: ParsedForm): Omit<SacramentMeeting, 'id'> {
   return {
-    date: d.date,
-    meetingType: d.meetingType,
-    presiding: d.presiding,
-    conducting: d.conducting,
-    announcements: d.announcements,
-    openingHymn: { number: d.openingHymnNumber, title: d.openingHymnTitle },
-    openingPrayer: d.openingPrayer,
-    wardBusiness: d.wardBusiness,
-    stakeBusiness: d.stakeBusiness,
-    sacramentHymn: { number: d.sacramentHymnNumber, title: d.sacramentHymnTitle },
-    speakers: d.speakers,
-    closingHymn: { number: d.closingHymnNumber, title: d.closingHymnTitle },
-    closingPrayer: d.closingPrayer,
+    date: text('date'),
+    meetingType: text('meetingType'),
+    presiding: text('presiding'),
+    conducting: text('conducting'),
+    announcements: parseJson(formData.get('announcements')),
+    openingHymn: hymn('openingHymn'),
+    openingPrayer: text('openingPrayer'),
+    wardBusiness: parseJson(formData.get('wardBusiness')),
+    stakeBusiness: formData.get('stakeBusiness') === 'on',
+    sacramentHymn: hymn('sacramentHymn'),
+    speakers: parseJson(formData.get('speakers')),
+    closingHymn: hymn('closingHymn'),
+    closingPrayer: text('closingPrayer'),
   };
 }
 
-function validationState(error: z.ZodError, formData: FormData): State {
-  const values: Record<string, string> = {};
-  for (const [key, value] of formData.entries()) {
-    if (typeof value === 'string') values[key] = value;
+function toErrors(error: z.ZodError): Record<string, string[]> {
+  const errors: Record<string, string[]> = {};
+  for (const issue of error.issues) {
+    const key = issue.path.join('.');
+    (errors[key] ??= []).push(issue.message);
   }
-  return {
-    message: 'Please fix the errors below.',
-    errors: error.flatten().fieldErrors, // Zod 4: z.flattenError(error).fieldErrors
-    values,
-  };
+  return errors;
 }
 
 export async function createMeeting(
-  _prevState: State,
+  prevState: State,
   formData: FormData
 ): Promise<State> {
-  const parsed = MeetingFormSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return validationState(parsed.error, formData);
+  const raw = readForm(formData);
+  const parsed = MeetingFormSchema.safeParse(raw);
 
-  try {
-    await createMeetingDb(toMeeting(parsed.data));
-  } catch (error) {
-    console.error('createMeeting failed:', error);
-    throw new Error('Could not create the meeting. Please try again.');
+  if (!parsed.success) {
+    return {
+      message: 'Fix the errors below and try again.',
+      errors: toErrors(parsed.error),
+      values: raw,
+    };
   }
 
+  try {
+    await dbCreateMeeting(parsed.data);
+  } catch (error) {
+    console.error('createMeeting failed:', error);
+    throw new Error('We could not create the meeting. Please try again.');
+  }
+
+  // redirect() and notFound() work by throwing, so keep them outside try/catch.
   revalidatePath('/meetings');
-  redirect('/meetings'); // outside try/catch: redirect works by throwing
+  redirect('/meetings');
 }
 
 export async function updateMeeting(
   id: number,
-  _prevState: State,
+  prevState: State,
   formData: FormData
 ): Promise<State> {
-  const parsed = MeetingFormSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return validationState(parsed.error, formData);
+  const raw = readForm(formData);
+  const parsed = MeetingFormSchema.safeParse(raw);
 
-  let updated: SacramentMeeting | undefined;
-  try {
-    updated = await updateMeetingDb(id, { ...toMeeting(parsed.data), id });
-  } catch (error) {
-    console.error('updateMeeting failed:', error);
-    throw new Error('Could not update the meeting. Please try again.');
+  if (!parsed.success) {
+    return {
+      message: 'Fix the errors below and try again.',
+      errors: toErrors(parsed.error),
+      values: raw,
+    };
   }
 
-  if (!updated) notFound();
+  let updated;
+  try {
+    updated = await dbUpdateMeeting(id, { id, ...parsed.data });
+  } catch (error) {
+    console.error('updateMeeting failed:', error);
+    throw new Error('We could not update the meeting. Please try again.');
+  }
+
+  if (!updated) {
+    notFound();
+  }
 
   revalidatePath('/meetings');
   redirect('/meetings');
@@ -156,12 +113,11 @@ export async function updateMeeting(
 
 export async function deleteMeeting(id: number): Promise<void> {
   try {
-    await deleteMeetingDb(id);
+    await dbDeleteMeeting(id);
   } catch (error) {
     console.error('deleteMeeting failed:', error);
-    throw new Error('Could not delete the meeting. Please try again.');
+    throw new Error('We could not delete the meeting. Please try again.');
   }
 
   revalidatePath('/meetings');
-  redirect('/meetings');
 }

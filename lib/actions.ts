@@ -9,6 +9,21 @@ import {
   deleteMeeting as dbDeleteMeeting,
 } from './meetings-db';
 import { MeetingFormSchema, type State } from './schemas';
+import { AuthError } from 'next-auth';
+import { signIn } from '@/auth';
+
+export async function authenticate(prev: string | undefined, formData: FormData) {
+  try {
+    await signIn('credentials', formData);
+  } catch (e) {
+    if (e instanceof AuthError) {
+      return e.type === 'CredentialsSignin'
+        ? 'Invalid email or password.'
+        : 'Something went wrong.';
+    }
+    throw e; // lets the redirect through
+  }
+}
 
 function parseJson(value: FormDataEntryValue | null): unknown {
   try {

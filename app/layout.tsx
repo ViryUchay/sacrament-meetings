@@ -8,6 +8,13 @@ import Footer from '@/components/Footer';
 import NavLinks from '@/components/NavLinks';
 import './globals.css';
 
+export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'my-sacrament-meetings.vercel.app'),
+  title: { default: 'Sacrament Meeting Planner', template: '%s | Sacrament Meeting Planner' },
+  description: 'Plan and share sacrament meeting programs for your ward.',
+  openGraph: { type: 'website', siteName: 'Sacrament Meeting Planner' },
+};
+
 const geistSans = Geist({
   variable: '--font-geist-sans',
   subsets: ['latin'],
@@ -18,10 +25,6 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
-export const metadata: Metadata = {
-  title: 'Sacrament Meeting Planner',
-  description: 'Plan and view sacrament meeting programs for Lagos Ward.',
-};
 
 export default function RootLayout({
   children,

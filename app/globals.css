@@ -89,3 +89,14 @@ form[novalidate] button {
 form[novalidate] button[type='submit'] { background: #b45309; border-color: #b45309; color: #fff; }
 form[novalidate] button:disabled { opacity: 0.6; cursor: not-allowed; }
 form[novalidate] :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+input {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #888;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+}

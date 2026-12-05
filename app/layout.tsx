@@ -9,7 +9,7 @@ import NavLinks from '@/components/NavLinks';
 import './globals.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'my-sacrament-meetings.vercel.app'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://my-sacrament-meetings.vercel.app'),
   title: { default: 'Sacrament Meeting Planner', template: '%s | Sacrament Meeting Planner' },
   description: 'Plan and share sacrament meeting programs for your ward.',
   openGraph: { type: 'website', siteName: 'Sacrament Meeting Planner' },
